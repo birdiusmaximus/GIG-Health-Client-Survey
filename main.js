@@ -1,7 +1,7 @@
 // ──────────────────────────────────────────────────────────────
 // Survey nav + state
-// 3D scene is parked; this drives scroll navigation, per-scene
-// validation, and the Continue / Submit button.
+// Drives scroll navigation, per-scene validation, the Continue /
+// Submit button, and which backdrop runs (3D wall or videos).
 // ──────────────────────────────────────────────────────────────
 
 import { safeStorage, showToast } from './util.js?v=1';
@@ -95,6 +95,38 @@ function ensureCrossfadeTicking() {
   if (!crossfadeRafId) crossfadeRafId = requestAnimationFrame(tickCrossfade);
 }
 
+// ──────────────────────────────────────────────────────────────
+// Backdrop — the live 3D wall on wide screens. The videos are the
+// backup: they only download if the wall can't run on this computer,
+// stops working, or is slow to arrive. Phones load neither.
+// ──────────────────────────────────────────────────────────────
+const WALL_PATIENCE = 8000;   // ms to wait for the wall before showing a video meanwhile
+const wideScreen = window.matchMedia('(min-width: 881px)');
+let wall = null, videosOn = false, backdropStarted = false;
+
+function playVideos() {
+  videosOn = true;
+  sceneVideos.forEach(v => {
+    if (parseInt(v.dataset.scene, 10) !== state.current) return;
+    v.preload = 'auto';
+    if (v.classList.contains('is-shown')) v.play().then(ensureCrossfadeTicking).catch(() => {});
+  });
+  preloadUpcoming(state.current, 3);
+}
+function stopVideos() {
+  videosOn = false;
+  sceneVideos.forEach(v => { try { v.pause(); } catch (e) {} });
+}
+function startBackdrop() {
+  if (backdropStarted || !wideScreen.matches) return;
+  backdropStarted = true;
+  const late = setTimeout(playVideos, WALL_PATIENCE);
+  import('./wall/wall.js?v=1')
+    .then(m => m.startWall({ onFail: () => { wall = null; playVideos(); } }))
+    .then(w => { clearTimeout(late); wall = w; stopVideos(); })
+    .catch(() => { clearTimeout(late); if (!videosOn) playVideos(); });
+}
+
 const TOTAL = scenes.length;
 
 const state = {
@@ -143,8 +175,9 @@ function setCurrentScene(n) {
     v.classList.toggle('is-active', matches);
     if (matches) {
       anyActive = true;
+      if (!videosOn) return;
       if (v.classList.contains('is-shown')) {
-        v.play().catch(() => {});
+        v.play().then(ensureCrossfadeTicking).catch(() => {});
       } else {
         // Buffer for the now-active scene — bump preload from
         // 'metadata' to 'auto' so it's downloading in the background
@@ -174,6 +207,7 @@ function setCurrentScene(n) {
 // the network state once the browser has settled on "none".
 // Idempotent — re-running it for an already-promoted scene is a no-op.
 function preloadUpcoming(fromScene, count) {
+  if (!videosOn) return;
   for (let offset = 1; offset <= count; offset++) {
     const target = fromScene + offset;
     if (target > TOTAL) break;
@@ -197,6 +231,7 @@ function preloadUpcoming(fromScene, count) {
 function goToScene(n) {
   const target = Math.max(1, Math.min(TOTAL, n));
   if (target === state.current) return;
+  if (wall) wall.headFor(target);
   scenes[target - 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -690,7 +725,5 @@ sceneVideos.forEach(v => {
 document.body.classList.toggle('has-video', anyInitialActive);
 // Kick off the crossfade tick now if we landed on a video scene
 if (pairs[state.current] && pairs[state.current].buffer) ensureCrossfadeTicking();
-// Look-ahead lazy load fires inside setCurrentScene(), but that
-// isn't called on first load (we're already on state.current). Run
-// it now so scenes adjacent to the landing scene start downloading.
-preloadUpcoming(state.current, 3);
+startBackdrop();
+wideScreen.addEventListener('change', startBackdrop);   // e.g. a narrow window made wide

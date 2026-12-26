@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://p.typekit.net" crossorigin>
 
   <link rel="stylesheet" href="https://use.typekit.net/yot0vkj.css" />
-  <link rel="stylesheet" href="./styles.css?v=38" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
 
   <!-- Idle-priority prefetch for the showcase page the user is most
        likely to visit next (linked from the thank-you screen and the
@@ -41,45 +41,37 @@
   <!-- Scene videos — pairs of two per scene for seamless-loop crossfade
        (browser's native loop seam is a visible flash; we mask it by
        fading a fresh second video over the top right before the seam
-       happens). Preload strategy:
-         - Scenes 1-3 primaries: preload="auto" so the first scenes
-           the user sees are ready immediately.
-         - Scenes 1-3 buffers: preload="metadata" so the crossfade
-           is ready by the time the first seam arrives.
-         - Scenes 4-10 BOTH videos: preload="none" — fully lazy;
-           main.js's look-ahead bumps the next few scenes back to
-           "auto"/"metadata" as the user advances, so we never burn
-           bandwidth on videos a client never reaches. These clips
-           are short (~7 s) so even preload="metadata" pulls most
-           of the file, which is why we go all the way to "none". -->
+       happens). These are the backup for the live 3D wall (wall/wall.js):
+       every one is preload="none", and main.js only starts them if the
+       3D can't run on this computer or is slow to arrive. -->
 
-  <!-- Scene 1 — primary preloads (first scene the user sees) -->
+  <!-- Scene 1 -->
   <video class="scene-video" data-scene="1" data-role="a"
-    autoplay loop muted playsinline preload="auto" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-01.webm?v=2" type="video/webm" />
   </video>
   <video class="scene-video" data-scene="1" data-role="b"
-    loop muted playsinline preload="metadata" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-01.webm?v=2" type="video/webm" />
   </video>
 
   <!-- Scene 2 -->
   <video class="scene-video" data-scene="2" data-role="a"
-    loop muted playsinline preload="auto" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-02.webm?v=2" type="video/webm" />
   </video>
   <video class="scene-video" data-scene="2" data-role="b"
-    loop muted playsinline preload="metadata" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-02.webm?v=2" type="video/webm" />
   </video>
 
   <!-- Scene 3 -->
   <video class="scene-video" data-scene="3" data-role="a"
-    loop muted playsinline preload="auto" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-03.webm?v=2" type="video/webm" />
   </video>
   <video class="scene-video" data-scene="3" data-role="b"
-    loop muted playsinline preload="metadata" aria-hidden="true">
+    loop muted playsinline preload="none" aria-hidden="true">
     <source src="./assets/videos/scene-03.webm?v=2" type="video/webm" />
   </video>
 
@@ -375,9 +367,9 @@
         <span class="foot-label">Instagram</span>
         <span class="foot-handle">@gig_health</span>
       </a>
-      <a href="https://vimeo.com/giguk" target="_blank" rel="noopener">
-        <span class="foot-label">Vimeo</span>
-        <span class="foot-handle">/giguk</span>
+      <a href="https://framerate.tv/GIGHealth" target="_blank" rel="noopener">
+        <span class="foot-label">Framerate TV</span>
+        <span class="foot-handle">/GIGHealth</span>
       </a>
       <a href="https://gig.health" target="_blank" rel="noopener">
         <span class="foot-label">Website</span>
@@ -409,7 +401,7 @@
     </div>
   </div>
 
-  <script type="module" src="./main.js?v=45"></script>
+  <script type="module" src="./main.js?v=46"></script>
   <script src="./menu.js?v=3"></script>
   <script src="./privacy.js?v=2"></script>
 </body>

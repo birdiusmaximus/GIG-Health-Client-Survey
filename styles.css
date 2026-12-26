@@ -85,6 +85,25 @@ body { min-height: 100vh; }
   opacity: 1;
 }
 
+/* ─── Live 3D wall (wall/wall.js) — sits exactly where the videos do ── */
+#wall {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+#wall.ready { opacity: 1; }
+body.can-grab, body.can-grab * { cursor: grab !important; }
+body.grabbing, body.grabbing * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* dark gradient overlay — only shows when a scene video is active.
    The video's right side is already dark navy where the form sits,
    so no right-side wash is needed; we just keep very faint top/bottom
@@ -956,6 +975,7 @@ body.survey .menu { margin-left: 0.2rem; }
 @media (max-width: 880px) {
   /* Hide the rich-media layer entirely. Body's --dusk → --night
      gradient shows through and matches the brand palette. */
+  #wall,
   .scene-video,
   .scene-overlay,
   .arc {
