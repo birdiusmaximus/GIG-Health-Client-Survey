@@ -121,7 +121,7 @@ function startBackdrop() {
   if (backdropStarted || !wideScreen.matches) return;
   backdropStarted = true;
   const late = setTimeout(playVideos, WALL_PATIENCE);
-  import('./wall/wall.js?v=1')
+  import('./wall/wall.js?v=2')
     .then(m => m.startWall({ onFail: () => { wall = null; playVideos(); } }))
     .then(w => { clearTimeout(late); wall = w; stopVideos(); })
     .catch(() => { clearTimeout(late); if (!videosOn) playVideos(); });

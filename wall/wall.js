@@ -2,7 +2,7 @@
 // main.js starts it on wide screens. If it can't run, startWall() rejects or calls onFail, and main.js shows the videos.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { Ball, RADIUS } from './ball.js?v=1';
+import { Ball, RADIUS } from './ball.js?v=2';
 
 const ASSETS = 1;              // bump when anything in ./assets changes
 const U = 100;                 // plate pixels per Blender unit

@@ -4,8 +4,8 @@
 export const RADIUS = 28;
 const STEP = 1 / 240;
 const GRAVITY = 2900;
-const MAX_SPEED = 3200;
-const RISE = .42, HANG = .03;  // the leap between questions, in seconds
+const MAX_SPEED = 2300;         // too heavy to be flung
+const RISE = .44, HANG = .02;  // the leap between questions, in seconds
 
 export class Ball {
   constructor(numerals) {
@@ -63,24 +63,28 @@ export class Ball {
 
   integrate(dt) {
     const { p, v } = this;
-    let ax = 0, ay = 0, damp = 1.7;
+    let ax = 0, ay = 0, damp = 1.5;
     if (this.mode === 'free') ay = GRAVITY * 5 / 7;              // 5/7: a solid ball spends the rest on spinning up
     else {
-      const k = this.mode === 'drag' ? 420 : 26, dx = this.target[0] - p[0], dy = this.target[1] - p[1];
+      const k = this.mode === 'drag' ? 200 : 22, dx = this.target[0] - p[0], dy = this.target[1] - p[1];
       const m = Math.min(1, 160 / (Math.hypot(dx, dy) || 1));
-      ax = k * dx * m; ay = k * dy * m; damp = 1.7 * Math.sqrt(k);
+      ax = k * dx * m; ay = k * dy * m; damp = 2 * Math.sqrt(k);      // follows with some effort, never overshoots
     }
     const c0 = this.nearest(p), side = 900;                      // the round floor pulls the ball back to centre
     ax += (c0[0] - p[0]) * side; ay += (c0[1] - p[1]) * side;
     const e = Math.exp(-damp * dt);
     v[0] = (v[0] + ax * dt) * e; v[1] = (v[1] + ay * dt) * e;
+    const ox = p[0] - c0[0], oy = p[1] - c0[1], o = Math.hypot(ox, oy);
+    if (o > .3) {                                                // its weight beds it into the groove: no rattling side to side
+      const cut = (v[0] * ox + v[1] * oy) / o * (1 - Math.exp(-45 * dt)); v[0] -= ox / o * cut; v[1] -= oy / o * cut;
+    }
     const sp = Math.hypot(v[0], v[1]); if (sp > MAX_SPEED) { v[0] *= MAX_SPEED / sp; v[1] *= MAX_SPEED / sp; }
     p[0] += v[0] * dt; p[1] += v[1] * dt;
     const c = this.nearest(p), nx = p[0] - c[0], ny = p[1] - c[1], d = Math.hypot(nx, ny);
     if (d > this.slack) {                                        // hit the wall or the end of the groove
       const ux = nx / d, uy = ny / d, out = v[0] * ux + v[1] * uy;
       p[0] = c[0] + ux * this.slack; p[1] = c[1] + uy * this.slack;
-      if (out > 0) { const b = out > 90 ? 1.28 : 1; v[0] -= ux * out * b; v[1] -= uy * out * b; }
+      if (out > 0) { const b = out > 400 ? 1.05 : 1; v[0] -= ux * out * b; v[1] -= uy * out * b; }
     }
   }
 
@@ -89,36 +93,35 @@ export class Ball {
     this.drift = dt > 0 ? -slid / dt : 0; this.gap = gap;
     if (this.mode === 'hop') {
       // Leap, hang, drop. Worked out on screen, so the ball never leaves the picture however far it has to travel.
-      const h = this.hop, TOP = 300; h.t += dt; h.age += dt;
+      const h = this.hop, TOP = 180; h.t += dt; h.age += dt;
       h.x += (h.to[0] - h.x) * (1 - Math.exp(-dt * 2.6));                    // drifts across while it's airborne
       const carry = h.vy * .13 * (1 - Math.exp(-h.age / .13));               // keeps the momentum it left with
       const held = h.long ? this.span * .5 : Math.min(this.span - 60, h.from[1] + carry);
       h.apex ??= 0; if (h.phase === 'rise') h.apex = Math.max(150, Math.min(held, h.to[1]) - 190);
-      const sway = 7 * Math.sin(Math.max(0, h.age - RISE) * 5);               // barely floating
+      const sway = 2.5 * Math.sin(Math.max(0, h.age - RISE) * 5);               // barely floating
       let y, x = h.x;
       if (h.phase === 'rise') {
-        const u = Math.min(1, h.t / RISE), e = 1 - (1 - u) ** 2.6, y0 = h.from[1] + carry;
+        const u = Math.min(1, h.t / RISE), e = 1 - (1 - u ** 1.3) ** 2, y0 = h.from[1] + carry;
         y = y0 + (h.apex - y0) * e; this.lift = h.lift + (TOP - h.lift) * e;
         if (u === 1) { h.phase = 'hang'; h.t = 0; }
       } else if (h.phase === 'hang') {
         y = h.apex + sway; this.lift = TOP;
         if (h.t > HANG && (Math.abs(gap) < this.span * .4 || Math.abs(slid) < .2)) {      // wait for its numeral to arrive
-          h.phase = 'drop'; h.t = 0; h.y = y; h.x0 = x; h.fall = Math.min(.54, Math.max(.36, Math.sqrt(Math.abs(h.to[1] - y) / 2300)));
+          h.phase = 'drop'; h.t = 0; h.y = y; h.x0 = x; h.fall = Math.min(.48, Math.max(.32, Math.sqrt(Math.abs(h.to[1] - y) / 2900)));
         }
       } else if (h.phase === 'drop') {
         const u = Math.min(1, h.t / h.fall), side = u * u * (3 - 2 * u);
         x = h.x0 + (h.to[0] - h.x0) * side; y = h.y + (h.to[1] + gap - h.y) * u * u; this.lift = TOP * (1 - u * u);
-        if (u === 1) { h.phase = 'bounce'; h.t = 0; }
+        if (u === 1) { h.phase = 'thud'; h.t = 0; }
       } else {
-        const u = Math.min(1, h.t / .34), v = u < .62 ? u / .62 : (u - .62) / .38;           // two quick, dying bounces
-        x = h.to[0]; y = h.to[1] + gap; this.lift = (u < .62 ? 26 : 7) * 4 * v * (1 - v);
-        if (u === 1) { this.lift = 0; this.mode = 'loop'; this.t = h.at; this.rate = .5; this.offset = [0, 0]; this.v = [0, 0]; }
+        x = h.to[0]; y = h.to[1] + gap; this.lift = 0;                      // lands dead, then slowly gets rolling
+        if (h.t > .1) { this.mode = 'loop'; this.t = h.at; this.rate = 0; this.offset = [0, 0]; this.v = [0, 0]; }
       }
       this.p = [x, y - gap];
-      return [(this.p[0] - before[0]) * .6, (this.p[1] - before[1] + slid) * .6];   // tumbles gently in the air
+      return [(this.p[0] - before[0]) * .35, (this.p[1] - before[1] + slid) * .35];   // barely turns in the air
     } else if (this.mode === 'loop') {
-      this.rate = this.autoplay ? Math.min(1, this.rate + dt / .9) : 0;       // ease in, never snap to speed
-      this.t += dt * this.rate;
+      this.rate = this.autoplay ? Math.min(1, this.rate + dt / 1.1) : 0;      // takes a moment to get moving
+      this.t += dt * this.rate * this.rate * (3 - 2 * this.rate);
       const k = Math.exp(-dt * 5); this.offset[0] *= k; this.offset[1] *= k;
       const q = this.loopAt(this.t); this.p = [q[0] + this.offset[0], q[1] + this.offset[1]];
       if (dt > 0) this.v = [(this.p[0] - before[0]) / dt, (this.p[1] - before[1]) / dt];
